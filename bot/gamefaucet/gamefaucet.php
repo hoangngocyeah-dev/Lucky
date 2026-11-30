@@ -4,14 +4,16 @@ return (new class {
     
     use Base;
     
-    private $api;
+    private $api;          // dipakai trait Base (checkCF & Net dengan d:true) → XEVIL
+    private $apiXevil;     // xevil  → khusus Cloudflare
+    private $apiTertuyul;  // tertuyul → captcha reguler lainnya
     private $acc;
     private $banner;
     private array $ctx;
     private array $hcf;
     
     private string $host = 'https://gamefaucet.fun';
-    private string $r = '/?r=10275';
+    private string $r = '';
     private string $ip = '';
     private string $domain;
     
@@ -23,7 +25,16 @@ return (new class {
     private array $headersCF = [];
     
     public function __construct() {
-        $this->api = onKeys();
+        // ── Setup solver ─────────────────────────────────────────
+        //  xevil     → khusus Cloudflare (Turnstile / interstitial)
+        //  tertuyul  → captcha reguler (hCaptcha, reCAPTCHA, image, dll)
+        $this->apiXevil    = Api::use('xevil',    'lE8rBTi0kppZV9cwczKOsu3xxm75ChGX');
+        $this->apiTertuyul = Api::use('tertuyul', 'a99dd5e22beff844bb9e503e285245b6');
+        // $this->api dipakai oleh trait Base (checkCF / Net d:true)
+        // oleh karena itu kita set default-nya ke XEVIL.
+        $this->api         = $this->apiXevil;
+        // ─────────────────────────────────────────────────────────
+        
         $this->domain = parse_url($this->host, PHP_URL_HOST);
         
         $this->acc = Config::credential(['ua' => fn() => Config::uagent('mobile')], 0, ['login', 'PROXY']);
@@ -70,7 +81,6 @@ return (new class {
                     $dash = $l['html'];
                     logx('Info', "logged in", false); 
                     _sle(3); _clr();
-                    #var_dump($dash); die;
                     break;
                 }
                 
@@ -80,27 +90,26 @@ return (new class {
                 _sle(3); _clr();
                 $po = null;
                 
+                // CF → xevil (via $this->api + d:true)
                 $_0 = Net::X($this->host.$this->r, 'GET', null, Inf::$cookie, $this->headersCF, '', Inf::$uagent, d: true);
                 $_0 = $this->checkCF($this->headersCF, $this->host, $_0);
                 
                 if (!empty($_0) && $_0 !== 99) {
                     $f = Scraper::payload($_0)[0] ?? null;
-                    #var_dump($f); die;
                     
                     if (!empty($f)) {
                         $pa = $f['payload'];
                         $cre = ['uf' => md5($this->mail), 'ls' => LANGUAGE(), 'utt' => TIMEZONE(), 'email' => $this->mail];
-                        #$cap = $this->_cp($_0);
-                        $cap = Solve::exec($_0, $this->host, $this->api, $pa);
+                        
+                        // Captcha reguler → tertuyul
+                        $cap = Solve::exec($_0, $this->host, $this->apiTertuyul, $pa);
                         if (isset($cap['trouble'])) continue;
                         
                         $po = array_merge($pa, $cap, $cre);
-                        
                     }
                 }
                 
                 if ($po) {
-                    #print_r($po); die;
                     $ve = Net::X($f['url'], 'POST', $po, Inf::$cookie, $this->headersCF, $this->host.$this->r, Inf::$uagent);
                     
                     $msg_d = Scraper::_jP($ve, "/Swal\.fire\(\s*\{.*?title:\s*'([^']+)'.*?text:\s*'([^']+)'.*?icon:\s*'([^']+)'/s")[2][0] ?? Scraper::_xP($ve, "//div[contains(@class, 'alert-danger')]")[0] ?? null;
@@ -111,10 +120,8 @@ return (new class {
                 }
                 
             } while (empty($dash));
-            #_put('dash.html', $dash);
             
             $_fa = Scraper::_xP($dash, "//div[contains(normalize-space(), 'Faucets')]/following-sibling::div[@class='sub-menu-two']/a/@href");
-            #print_r($_fa);
             
             if ($this->claim) {
                 
@@ -134,6 +141,7 @@ return (new class {
                     $ret99 = 0;
                     while (true) {
                         $ret99++;
+                        // CF detection → xevil
                         $fau = Net::C($fa, 'GET', null, Inf::$cookie, $this->headersCF, $this->host, Inf::$uagent, d: true);
                         
                         if ($fau === 99) {
@@ -148,14 +156,13 @@ return (new class {
                         if (!empty($fau) && $fau !== 99) {
                             $setF = microtime(1);
                             $f = Scraper::payload($fau)[0] ?? null;
-                            #var_dump($f); die;
                             
                             if (!empty($f)) {
                                 $pa = $f['payload'];
                                 $cre = ['uf' => md5($this->mail), 'ls' => LANGUAGE(), 'utt' => TIMEZONE(), 'wallet' => $this->mail];
                                 
-                                #$cap = $this->_cp($fau);
-                                $cap = Solve::exec($fau, $this->host, $this->api, $pa);
+                                // Captcha reguler → tertuyul
+                                $cap = Solve::exec($fau, $this->host, $this->apiTertuyul, $pa);
                                 if (isset($cap['trouble'])) continue;
                                 $po = array_merge($pa, $cap, $cre);
                                 
@@ -176,11 +183,9 @@ return (new class {
                                 $po['bh_dwell'] = $dwell;
                                 $po['bh_interacted'] = 1;
                                 $po['bh_gesture'] = 1;
-                                #print_r($po); die;
                             }
                             
                             $cla = Net::X($f['url'], 'POST', $po, Inf::$cookie, $this->headersCF, $this->host, Inf::$uagent);
-                            #_put('cla.html', $cla);
                             
                             if (empty($cla) || ($cla === 99)) continue;
                             
@@ -224,7 +229,6 @@ return (new class {
             if (count($habis) === count($_fa)) $this->logger('ok', '', 'beres', 1);
             
             $_sl = Scraper::_xP($dash, "//div[contains(normalize-space(), 'Shortlinks')]/following-sibling::div[@class='sub-menu-two']/a/@href");
-            #print_r($_sl);
             foreach ($_sl as $sl) {
                 $_c = basename($sl);
                 if (!empty($curr) && !str_contains($_c, $curr)) continue;
@@ -236,7 +240,6 @@ return (new class {
                     $ret99++;
                     $sho = null;
                     $sho = Net::X($sl, 'GET', null, Inf::$cookie, $this->headersCF, '', Inf::$uagent);
-                    #_put('sho.html', $sho);
                     if ($sho === 99) {
                         if ($ret99 >= 5) goto login;
                         continue;
@@ -245,7 +248,6 @@ return (new class {
                     
                     $short = Shortlinks::extract($sho);
                     if (empty($short)) continue 3;
-                    #print_r($short); die;
                     
                     $success_in_page = false;
                     $found_one = false;
@@ -275,7 +277,8 @@ return (new class {
                         if ($is_bl) continue;
                         
                         $start = microtime(true);
-                        $bakk = Shortlinks::exec($this->api, $loc);
+                        // Shortlink solver → tertuyul
+                        $bakk = Shortlinks::exec($this->apiTertuyul, $loc);
                         $wait = 130 - (int)(microtime(true) - $start);
                         
                         if (!$bakk) {
@@ -289,7 +292,6 @@ return (new class {
                         while ($retVer <= 3) {
                             $retVer++;
                             $ver = Net::C($bakk, 'GET', null, Inf::$cookie, $this->headersCF, $loc, Inf::$uagent);
-                            #_put('ver.html', $ver);
                             
                             if (!empty($ver) && $ver !== 99) {
                                 
@@ -304,7 +306,6 @@ return (new class {
                                         $sidx = array_search($sl, $_sl);
                                         
                                         if ($sidx !== false && isset($_sl[$sidx + 1])) $curr = basename($_sl[$sidx + 1]);
-                                            
                                         else $curr = '';
                                         
                                     }
@@ -332,9 +333,7 @@ return (new class {
                 
             }
             
-            
         }
-        
         
     }
     
@@ -348,8 +347,8 @@ return (new class {
                 $f = Scraper::payload($lok)[0] ?? [];
                 if (!empty($f)) {
                     $pa = $f['payload'];
-                    #$cap = $this->_cp($lok);
-                    $cap = Solve::exec($lok, $this->host, $this->api, $pa);
+                    // Captcha reguler → tertuyul
+                    $cap = Solve::exec($lok, $this->host, $this->apiTertuyul, $pa);
                     if (isset($cap['trouble'])) continue;
                     $po = array_merge($pa, $cap);
                 }
