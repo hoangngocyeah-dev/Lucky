@@ -173,7 +173,7 @@ return (new class {
                     $balance = (float)$m[1];
                     echo FGd['YLW'] . " [i] Số dư hiện tại: {$balance} HFC\n";
                     
-                    if ($balance > 0) {
+                    if ($balance > 49) {
                         // CHỌN COIN NGẪU NHIÊN
                         $random_coin = $this->list_coins[array_rand($this->list_coins)];
                         echo FGd['CYN'] . " [>] Đang rút toàn bộ {$balance} HFC sang {$random_coin}...\n";
