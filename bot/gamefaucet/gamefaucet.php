@@ -12,7 +12,7 @@ return (new class {
     private array $ctx;
     private array $hcf;
     
-    private string $host = 'https://faucetpepe.xyz';
+    private string $host = 'https://gamefaucet.fun';
     private string $r = '';
     private string $ip = '';
     private string $domain;
